@@ -281,6 +281,30 @@ def get_connected_protocol(
     return protocol  # type: ignore[return-value]
 
 
+@pytest.mark.parametrize("protocol_cls", [H11Protocol, HttpToolsProtocol])
+def test_keep_alive_timer_cancelled_when_connection_lost_with_exception(protocol_cls: type[HTTPProtocol]) -> None:
+    app = Response("Hello, world", media_type="text/plain")
+    protocol = get_connected_protocol(app, protocol_cls)
+    timer = protocol.loop.call_later(3600, lambda: None)
+    protocol.timeout_keep_alive_task = timer
+
+    protocol.connection_lost(ConnectionResetError(104, "Connection reset by peer"))
+
+    assert protocol.timeout_keep_alive_task is None
+
+
+@pytest.mark.parametrize("protocol_cls", [H11Protocol, HttpToolsProtocol])
+def test_keep_alive_timer_cancelled_when_connection_lost_cleanly(protocol_cls: type[HTTPProtocol]) -> None:
+    app = Response("Hello, world", media_type="text/plain")
+    protocol = get_connected_protocol(app, protocol_cls)
+    timer = protocol.loop.call_later(3600, lambda: None)
+    protocol.timeout_keep_alive_task = timer
+
+    protocol.connection_lost(None)
+
+    assert protocol.timeout_keep_alive_task is None
+
+
 async def test_get_request(http_protocol_cls: type[HTTPProtocol]):
     app = Response("Hello, world", media_type="text/plain")
 
